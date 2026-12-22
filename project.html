@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Logic Circuit Studio</title>
+<meta name="claude:search" content="A digital logic circuit builder. Add logic gates and output LEDs, wire their pins and watch the outputs update.">
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--text-primary:#e8edf5;--text-secondary:#8f9aab;--accent:#7c73f5;--border:rgba(255,255,255,.09);--border-color:rgba(255,255,255,.09);--card:#121a2c;--card-bg:#121a2c;--panel:#10182a;--muted:#8f9aab}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text-primary);font-family:Inter,system-ui,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+button,input,select{font:inherit}button{cursor:pointer}main{max-width:1400px;margin:auto}
+.fs{min-height:38px;padding:0 14px;border-radius:30px;border:1px solid var(--border);background:var(--card);color:var(--text-primary)}
+@media(max-width:600px){.logic-studio-section{padding:18px 12px}.logic-studio-heading{flex-direction:column}}
+/* Styles are scoped exclusively to the Logic Circuit Studio subsection. */
+.logic-studio-section{padding:28px 30px 34px;color:var(--text-primary,#e8edf5)}
+.logic-studio-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin:0 0 22px}
+.logic-eyebrow{font-size:10px;letter-spacing:.16em;font-weight:800;color:#8b91ff;margin-bottom:8px}
+.logic-studio-heading h2{font-size:clamp(25px,3vw,34px);margin:0 0 7px;font-weight:800;letter-spacing:-.035em}
+.logic-studio-heading p,.logic-card-head p{margin:0;color:var(--text-secondary,#8f9aab);font-size:13px;line-height:1.55}
+.logic-live-indicator,.logic-table-count{font-size:10px;letter-spacing:.1em;font-weight:800;color:#69d6b0;background:rgba(55,190,145,.1);border:1px solid rgba(55,190,145,.24);border-radius:30px;padding:9px 12px;white-space:nowrap}
+.logic-heading-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;flex:0 0 auto;margin-top:4px}
+.logic-heading-actions .logic-live-indicator,.logic-heading-actions .pf-fs-btn{box-sizing:border-box;min-height:38px;display:inline-flex;align-items:center;margin:0;white-space:nowrap}
+.logic-heading-actions .pf-fs-btn{padding:0 14px;border-radius:30px}
+.logic-live-indicator span{display:inline-block;width:7px;height:7px;border-radius:50%;background:#49d6a5;margin-right:7px;box-shadow:0 0 0 4px rgba(73,214,165,.12)}
+.logic-studio-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(260px,.9fr);gap:16px;align-items:stretch}
+.logic-card{background:var(--card-bg,rgba(20,27,43,.72));border:1px solid var(--border-color,rgba(140,155,180,.17));border-radius:16px;padding:19px;box-shadow:0 10px 30px rgba(0,0,0,.08);min-width:0}
+.logic-card-head{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:12px}
+.logic-card h3{font-size:15px;font-weight:750;margin:0 0 5px;color:var(--text-primary,#e8edf5)}
+.logic-output-pill{font-size:9px;letter-spacing:.12em;color:var(--text-secondary,#9ba7b9);background:rgba(125,135,160,.1);padding:8px 11px;border-radius:9px;white-space:nowrap}
+.logic-output-pill b{font-size:16px;color:#5cddb0;margin-left:7px}
+.logic-svg-wrap{width:100%;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse at 48% 48%,rgba(70,86,140,.12),transparent 70%),rgba(7,12,23,.72)}
+.logic-svg-wrap svg{display:block;width:100%;height:auto;min-height:290px}
+.logic-wires path{fill:none;stroke:#536176;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;opacity:.85;transition:stroke .2s,filter .2s}
+.logic-wires path.is-high{stroke:#f04478;filter:url(#logicGlow)}
+.logic-input-labels{fill:#b9c5d7;font-size:18px;font-weight:800}
+.logic-gate{fill:#202c42;stroke:#8998b3;stroke-width:2.5;stroke-linejoin:round;transition:fill .2s,stroke .2s,filter .2s}
+.gate-and{fill:#29364b}.gate-xor{fill:#3a2d50}.gate-nor{fill:#173f4c}.gate-nand{fill:#4a2448}.gate-or{fill:#1f3d59}
+.logic-gate.is-active{stroke:#f5c76a;filter:drop-shadow(0 0 8px rgba(245,199,106,.42))}
+.logic-gate-label{fill:#cbd5e5;font-size:14px;font-weight:800;text-anchor:middle;letter-spacing:.06em}
+.logic-invert{fill:#0c1424;stroke:#aab7ca;stroke-width:2}
+.logic-node-dots circle{fill:#aab7ca}
+.logic-svg-output{fill:#64e0b6;font-size:18px;font-weight:900}
+.logic-pulse{fill:#ff477e;stroke:#fff;stroke-width:1.4;filter:drop-shadow(0 0 5px #ff477e)}
+.logic-legend{display:flex;gap:18px;flex-wrap:wrap;padding:13px 3px 0;color:var(--text-secondary,#9ba7b9);font-size:10px;font-weight:700}
+.logic-legend span{display:flex;align-items:center;gap:7px}.logic-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}.logic-legend-high{background:#f04478}.logic-legend-low{background:#536176}.logic-legend-neutral{background:#9aa8bc}
+.logic-side-column{display:flex;flex-direction:column;gap:16px}.logic-controls-card{flex:1}
+.logic-input-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:17px 0}
+.logic-input-toggle{border:1px solid var(--border-color,rgba(140,155,180,.2));background:rgba(120,135,165,.06);border-radius:12px;padding:12px 13px;text-align:left;display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px;color:var(--text-primary,#e8edf5);cursor:pointer;transition:.18s}
+.logic-input-toggle:hover{border-color:rgba(125,130,255,.6);transform:translateY(-1px)}.logic-input-toggle>span{font-size:12px;font-weight:800}.logic-input-toggle b{grid-row:span 2;font-size:22px;color:#9ba8bb}.logic-input-toggle small{font-size:9px;color:var(--text-secondary,#8995a7);letter-spacing:.08em;font-weight:800}
+.logic-input-toggle.is-on{border-color:rgba(240,68,120,.45);background:rgba(240,68,120,.08)}.logic-input-toggle.is-on b{color:#ff5d8e}.logic-actions{display:flex;flex-wrap:wrap;gap:7px}.logic-actions button{border:1px solid var(--border-color,rgba(140,155,180,.2));background:rgba(120,135,165,.08);color:var(--text-primary,#dce4f1);border-radius:9px;padding:9px 10px;font-size:10px;font-weight:750;cursor:pointer}.logic-actions button:hover{border-color:#8587ff;background:rgba(125,130,255,.12)}#logic-play{background:rgba(105,105,255,.13);border-color:rgba(125,130,255,.35)}
+.logic-expression{margin:12px 0;padding:13px;border-radius:10px;background:rgba(125,130,255,.08);color:#b9baff;font:600 12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}.logic-evaluation{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-secondary,#9ba7b9);font-size:11px}.logic-evaluation strong{color:#54d9aa;font-size:12px}.logic-evaluation strong.is-low{color:#a3adbd}
+.logic-truth-card{margin-top:16px}.logic-truth-card .logic-table-count{color:#aeb3ff;background:rgba(125,130,255,.09);border-color:rgba(125,130,255,.22)}.logic-table-scroll{overflow-x:auto}.logic-truth-table{width:100%;border-collapse:collapse;text-align:center;font-size:12px}.logic-truth-table th{color:var(--text-secondary,#96a2b5);font-size:10px;letter-spacing:.1em;padding:11px;border-bottom:1px solid var(--border-color,rgba(140,155,180,.18))}.logic-truth-table td{padding:8px 11px;border-bottom:1px solid rgba(140,155,180,.09);color:var(--text-primary,#dce4f1);font-variant-numeric:tabular-nums}.logic-truth-table tbody tr:hover{background:rgba(125,130,255,.06)}.logic-truth-table td:last-child{font-weight:900}.logic-result-high{color:#42d4a3!important}.logic-result-low{color:#a0aabd!important}.logic-footnote{font-size:10px;color:var(--text-secondary,#8793a5);text-align:right;margin:12px 3px 0}
+@media(max-width:900px){.logic-studio-layout{grid-template-columns:1fr}.logic-side-column{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.logic-studio-section{padding:18px 13px 25px}.logic-studio-heading{display:block}.logic-heading-actions{justify-content:flex-start;margin-top:14px}.logic-card{padding:14px}.logic-side-column{display:flex}.logic-svg-wrap svg{min-height:220px}.logic-card-head{align-items:flex-start}.logic-card-head p{font-size:11px}}
+
+/* Freestyle component-builder workspace */
+.logic-builder{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}.logic-palette{padding:18px;max-height:780px;overflow:auto}.logic-component-group{display:grid;gap:7px;margin-top:18px}.logic-group-label{font-size:10px;letter-spacing:1.5px;font-weight:800;color:var(--muted,#8b96a8)}.logic-add-component{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:1px solid var(--border,rgba(148,163,184,.2));border-radius:11px;background:var(--panel,rgba(255,255,255,.03));color:inherit;text-align:left;cursor:pointer;transition:.2s}.logic-add-component:hover{border-color:var(--accent,#6d8cff);transform:translateY(-1px)}.logic-add-component>span{display:grid;gap:2px;flex:1}.logic-add-component strong{font-size:12px}.logic-add-component small{font-size:10px;opacity:.65}.logic-add-component i{font-style:normal;font-size:19px;color:var(--accent,#7c9cff)}.logic-symbol{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:rgba(99,130,255,.12);color:var(--accent,#7c9cff);font-size:17px}.logic-palette-tip{font-size:11px;line-height:1.6;opacity:.7;margin-top:18px;padding:11px;border-radius:9px;background:rgba(99,130,255,.07)}.logic-workspace-card{min-width:0;padding:16px}.logic-workspace-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.logic-workspace-toolbar h3{margin:0}.logic-workspace-toolbar p{font-size:11px;opacity:.65;margin:5px 0 0}.logic-toolbar-actions{display:flex;gap:8px}.logic-toolbar-actions button{border:1px solid var(--border,rgba(148,163,184,.25));background:transparent;color:inherit;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:11px}.logic-toolbar-actions .logic-run-button{background:var(--accent,#617ff4);color:white;border-color:transparent}.logic-workspace{position:relative;min-height:570px;overflow:hidden;border:1px solid var(--border,rgba(148,163,184,.22));border-radius:12px;background-color:rgba(100,116,139,.035);background-image:radial-gradient(rgba(130,145,170,.3) .8px,transparent .8px);background-size:18px 18px}.logic-wire-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}.logic-user-wire{fill:none;stroke:#8995aa;stroke-width:3;stroke-linecap:round}.logic-user-wire.is-high{stroke:#27c98b;filter:drop-shadow(0 0 4px rgba(39,201,139,.45))}.logic-workspace-empty{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:8px;text-align:center;pointer-events:none;opacity:.62}.logic-workspace-empty[hidden]{display:none}.logic-workspace-empty span{font-size:32px}.logic-workspace-empty strong{font-size:14px}.logic-workspace-empty small{font-size:11px;max-width:270px}.logic-node{position:absolute;z-index:2;width:142px;min-height:88px;border:1px solid var(--border,rgba(148,163,184,.35));border-radius:12px;background:var(--card,#171f30);box-shadow:0 8px 22px rgba(0,0,0,.12);color:inherit;user-select:none}.logic-node.is-high{border-color:rgba(39,201,139,.75)}.logic-node.is-wire-source{outline:2px solid var(--accent,#7c9cff)}.logic-node-head{height:27px;padding:0 8px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border,rgba(148,163,184,.18));font-size:9px;letter-spacing:1px;font-weight:800;cursor:grab}.logic-node-head:active{cursor:grabbing}.logic-node-delete{border:0;background:transparent;color:inherit;opacity:.55;font-size:17px;cursor:pointer}.logic-node-delete:hover{opacity:1;color:#f87171}.logic-gate-symbol{display:grid;place-items:center;height:54px;font-size:19px;font-weight:800;color:var(--accent,#8da5ff)}.logic-input-switch{display:block;margin:12px auto 8px;border:1px solid var(--border,rgba(148,163,184,.25));border-radius:7px;padding:6px 12px;background:rgba(100,116,139,.1);color:inherit;font-size:11px;cursor:pointer}.logic-node-input.is-high .logic-input-switch{background:rgba(39,201,139,.14);color:#27c98b}.logic-output-lamp{margin:15px auto 9px;width:max-content;padding:6px 10px;border-radius:20px;background:rgba(100,116,139,.12);font-size:10px;font-weight:800}.logic-node-output.is-high .logic-output-lamp{background:rgba(39,201,139,.15);color:#27c98b}.logic-pin{position:absolute;z-index:4;width:13px;height:13px;padding:0;border:2px solid var(--card,#171f30);border-radius:50%;background:#8995aa;cursor:crosshair}.logic-pin:hover{transform:scale(1.3);background:var(--accent,#7c9cff)}.logic-pin-in{left:-7px}.logic-pin-out{right:-7px;top:50%;transform:translateY(-50%);background:#27c98b}.logic-workspace-footer{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:12px 2px 0;font-size:10px;opacity:.8}.logic-workspace-footer>span{display:flex;align-items:center;gap:6px}.logic-output-readout{margin-left:auto;font-weight:800;color:#27c98b}.logic-legend-high,.logic-legend-low,.logic-legend-neutral{display:inline-block;width:7px;height:7px;border-radius:50%;background:#27c98b}.logic-legend-low{background:#8995aa}.logic-legend-neutral{background:#6d8cff}.logic-footnote{font-size:10px;opacity:.6;margin-top:12px}@media(max-width:900px){.logic-builder{grid-template-columns:1fr}.logic-palette{max-height:none}.logic-component-group{grid-template-columns:repeat(2,minmax(0,1fr))}.logic-workspace{min-height:520px}}@media(max-width:560px){.logic-workspace-toolbar{align-items:flex-start;flex-direction:column}.logic-workspace{min-height:480px}.logic-toolbar-actions{width:100%}.logic-toolbar-actions button{flex:1}.logic-workspace-footer{gap:10px}.logic-output-readout{margin-left:0}}
+
+/* Logic Studio interaction controls */
+.logic-toolbar-actions button:disabled{opacity:.38;cursor:not-allowed}.logic-user-wire{pointer-events:stroke;cursor:pointer;stroke-width:4}.logic-user-wire:hover,.logic-user-wire.is-selected{stroke:#ffb454;stroke-width:5;filter:drop-shadow(0 0 4px rgba(255,180,84,.5))}.logic-input-control{display:grid;gap:5px;justify-items:center;margin:10px auto 8px;font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--text-secondary,#9ba7b9)}.logic-input-value{border:1px solid var(--border,rgba(148,163,184,.3));border-radius:7px;padding:7px 9px;background:var(--panel,#202a3d);color:var(--text-primary,#e8edf5);font-size:11px;font-weight:800;cursor:pointer}
+
+
+/* Standard digital logic gate artwork — scoped to Logic Circuit Studio only */
+.logic-gate-art{display:block;width:88px;height:50px;overflow:visible;color:var(--accent,#8da5ff)}
+.logic-symbol-body{fill:rgba(109,140,255,.10);stroke:currentColor;stroke-width:2.5;stroke-linejoin:round}
+.logic-symbol-line{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.logic-gate-symbol{display:flex;align-items:center;justify-content:center;height:54px}
+.logic-gate-symbol .logic-gate-art{width:100px;height:48px}
+.logic-symbol .logic-gate-art{width:32px;height:28px}
+.logic-symbol:has(.logic-gate-art){background:rgba(99,130,255,.08);flex:0 0 38px;width:38px;height:38px}
+
+/* Palette standard gate artwork: compact SVG symbols, no text glyph overlap */
+.logic-symbol:has(.logic-gate-art){flex:0 0 38px;width:38px;height:38px;overflow:hidden;padding:2px;box-sizing:border-box}
+.logic-symbol .logic-gate-art{width:36px;height:30px;max-width:100%;display:block}
+.logic-add-component .logic-symbol{flex-shrink:0}
+
+
+/* Board-mounted binary input switch: click the physical switch to toggle 0/1. */
+.logic-node-input{width:112px;min-height:112px;text-align:center}
+.logic-node-input .logic-input-control{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;margin:9px auto 10px}
+.logic-input-name{font-size:10px;font-weight:850;letter-spacing:.12em;color:var(--text-secondary,#9ba7b9)}
+.logic-input-switch{width:62px;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;margin:0 auto;border:2px solid var(--border,rgba(148,163,184,.35));border-radius:9px;background:rgba(100,116,139,.12);color:var(--text-primary,#e8edf5);cursor:pointer;box-shadow:inset 0 2px 5px rgba(0,0,0,.12);transition:background .16s,border-color .16s,transform .16s}
+.logic-input-switch:hover{transform:translateY(-1px);border-color:var(--accent,#7c9cff)}
+.logic-input-switch .logic-switch-state{font-size:22px;line-height:1;font-weight:900}
+.logic-input-switch small{font-size:8px;line-height:1;letter-spacing:.1em;font-weight:850;opacity:.75}
+.logic-input-switch.is-on{border-color:#27c98b;background:rgba(39,201,139,.16);color:#27c98b;box-shadow:inset 0 0 0 1px rgba(39,201,139,.12),0 0 12px rgba(39,201,139,.10)}
+.logic-node-input .logic-pin-out{right:-7px;top:50%}
+
+/* Direct gate-pin input values: matching the supplied reference, without separate switch components. */
+.logic-node:not(.logic-node-output){width:178px;min-height:110px;overflow:visible}
+.logic-node:not(.logic-node-output) .logic-gate-symbol{height:78px;display:grid;place-items:center;padding-left:25px;padding-right:12px;box-sizing:border-box}
+.logic-node:not(.logic-node-output) .logic-gate-art{width:116px;height:62px;max-width:100%;display:block}
+.logic-node .logic-pin-in{left:-7px}
+.logic-pin-value{position:absolute;z-index:5;left:13px;transform:translateY(-50%);width:18px;height:22px;padding:0;border:0;background:transparent;color:#ff5266;font-size:17px;line-height:1;font-weight:850;cursor:pointer;text-align:center}
+.logic-pin-value:hover:not(:disabled){color:#ff8794;text-shadow:0 0 8px rgba(255,82,102,.4);transform:translateY(-50%) scale(1.12)}
+.logic-pin-value:disabled{opacity:1;cursor:default;color:#ff5266}
+.logic-pin-value.is-connected{color:#27c98b}
+.logic-node-output{width:142px}
+.logic-node-output .logic-pin-in{top:50%}
+@media(max-width:560px){.logic-node:not(.logic-node-output){width:168px}}
+
+/* ===== Polish pass: gate pins aligned to the drawn terminals, wire preview, flow, drag feedback ===== */
+.logic-node:not(.logic-node-output){width:168px;min-height:0}
+.logic-node:not(.logic-node-output) .logic-gate-symbol{display:block;height:auto;padding:0;place-items:initial}
+.logic-gate-body{position:relative;width:100%;height:60px;margin:12px 0 14px}
+.logic-node:not(.logic-node-output) .logic-gate-body .logic-gate-art{width:100%;height:100%;max-width:none;display:block}
+.logic-gate-body .logic-pin{transform:translate(-50%,-50%)}
+.logic-gate-body .logic-pin:hover{transform:translate(-50%,-50%) scale(1.3)}
+.logic-gate-body .logic-pin-in{left:0}
+.logic-gate-body .logic-pin-out{left:100%;right:auto;top:50%}
+.logic-gate-body .logic-pin-value{left:14px;transform:translateY(-100%);margin-top:-2px;width:16px;height:20px;font-size:15px}
+.logic-gate-body .logic-pin-value:hover:not(:disabled){transform:translateY(-100%) scale(1.15)}
+.logic-pin-value.is-one:not(.is-connected){color:#27c98b}
+.logic-pin-value.is-one:not(.is-connected):hover{color:#5eeab4;text-shadow:0 0 8px rgba(39,201,139,.4)}
+.logic-pin{transition:transform .15s,background .15s,box-shadow .15s}
+.logic-pin-out:hover,.logic-node.is-wire-source .logic-pin-out{background:#5eeab4;box-shadow:0 0 0 4px rgba(39,201,139,.25)}
+.logic-node{transition:box-shadow .18s,border-color .18s}
+.logic-node.is-wire-source{outline:0;border-color:var(--accent,#7c9cff);box-shadow:0 0 0 3px rgba(124,156,255,.28),0 8px 22px rgba(0,0,0,.14)}
+.logic-node.is-dragging{box-shadow:0 16px 34px rgba(0,0,0,.28);z-index:6;cursor:grabbing}
+.logic-node-head{touch-action:none}
+.logic-node-delete{width:22px;height:22px;border-radius:6px;line-height:1;padding:0}
+.logic-node-delete:hover{background:rgba(248,113,113,.12)}
+.logic-node-output{min-height:92px}.logic-node-output .logic-output-lamp{transition:background .2s,color .2s,box-shadow .2s}
+.logic-node-output.is-high .logic-output-lamp{box-shadow:0 0 16px rgba(39,201,139,.35)}
+/* wires: wide invisible hit target, hover highlight, animated flow on HIGH, dashed rubber band while wiring */
+.logic-wire-group{pointer-events:none}
+.logic-user-wire{pointer-events:none;cursor:auto;stroke-width:3.2;transition:stroke .2s}
+.logic-wire-hit{fill:none;stroke:transparent;stroke-width:16;stroke-linecap:round;pointer-events:stroke;cursor:pointer;outline:0}
+.logic-wire-group:hover .logic-user-wire{stroke:#ffb454}
+.logic-wire-group:hover .logic-user-wire{stroke:#ffb454;stroke-width:4.4;filter:drop-shadow(0 0 4px rgba(255,180,84,.5));animation:none}
+.logic-user-wire.is-high{stroke-dasharray:9 7;animation:logicFlow 1s linear infinite}
+@keyframes logicFlow{to{stroke-dashoffset:-16}}
+.logic-wire-preview{fill:none;stroke:var(--accent,#7c9cff);stroke-width:2.6;stroke-dasharray:6 6;stroke-linecap:round;opacity:.85;pointer-events:none}
+.logic-workspace:has(.is-wire-source){cursor:crosshair}
+.logic-run-button{transition:filter .15s,transform .15s}.logic-run-button:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.logic-toolbar-actions button:not(:disabled):hover{border-color:var(--accent,#6d8cff)}
+html[data-theme="light"] .logic-workspace{background-color:#f6f7fc;background-image:radial-gradient(rgba(100,116,139,.35) .8px,transparent .8px)}
+html[data-theme="light"] .logic-node{background:#fff;box-shadow:0 6px 18px rgba(30,40,80,.1)}
+html[data-theme="light"] .logic-user-wire{stroke:#9aa5ba}html[data-theme="light"] .logic-user-wire.is-high{stroke:#17b47c;filter:none}
+@media(max-width:560px){.logic-node:not(.logic-node-output){width:160px}}
+@media(prefers-reduced-motion:reduce){.logic-user-wire.is-high{animation:none;stroke-dasharray:none}}
+html[data-theme="light"] .logic-node{color:#1d2233}
+.logic-group-label{grid-column:1/-1}
+
+
+body{display:flex;min-height:100vh}
+body>main{flex:1;min-width:0;max-width:none;margin:0}
+.side{width:224px;flex:none;position:sticky;top:0;height:100vh;background:#0d1426;border-right:1px solid var(--border);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
+.side b{padding:0 12px 18px;font-size:15px}
+.side button{text-align:left;border:0;background:none;color:var(--text-secondary);padding:10px 12px;border-radius:8px}
+.side button:hover{background:rgba(255,255,255,.05)}
+.side button[aria-current="page"]{background:rgba(124,115,245,.18);color:#fff}
+.side small{margin-top:auto;padding:0 12px;color:var(--text-secondary);overflow-wrap:anywhere}
+.page{padding:28px 30px;max-width:900px}.page h2{margin:0 0 6px;font-size:28px}.page p{color:var(--text-secondary);line-height:1.6}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 0;border-bottom:1px solid var(--border)}
+.row input{flex:1;min-width:160px;background:var(--card);color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.btn{background:var(--card);color:inherit;border:1px solid var(--border);border-radius:8px;padding:8px 14px}
+.btn.main{background:#6c63e8;border-color:#6c63e8;color:#fff}
+.page table{border-collapse:collapse;width:100%}.page td,.page th{text-align:left;padding:9px 8px;border-bottom:1px solid var(--border)}
+[hidden]{display:none!important}
+@media(max-width:760px){body{display:block}.side{width:auto;height:auto;z-index:50;flex-direction:row;overflow-x:auto;padding:8px}.side b,.side small{display:none}.side button{white-space:nowrap}.page{padding:18px 14px}}
+</style>
+</head>
+<body>
+<nav class="side" aria-label="Main menu"><b>Logic Circuit Studio</b>
+<button type="button" data-page="work" aria-current="page">Workspace</button><button type="button" data-page="projects">Projects</button><button type="button" data-page="guide">Gate guide</button><button type="button" data-page="help">Help</button><small id="cur"></small></nav>
+<main>
+                <section id="logic-circuit-studioSection" class="logic-studio-section">
+                    <div class="logic-studio-heading"><div><div class="logic-eyebrow">ENGINEERING · DIGITAL ELECTRONICS</div><h2>Logic Circuit Studio</h2><p>Build your own digital logic circuit. Add components, arrange them freely, connect the pins and test your design.</p></div><div class="logic-heading-actions"><button type="button" id="fs" class="fs">Full screen</button><div class="logic-live-indicator"><span></span> LIVE WORKSPACE</div></div></div>
+                    <div class="logic-builder">
+                        <aside class="logic-card logic-palette"><div class="logic-card-head"><div><h3>Components</h3><p>Add components to your workspace</p></div></div>
+                            <div class="logic-component-group"><span class="logic-group-label">INPUTS & OUTPUTS</span><button class="logic-add-component" data-add="output" type="button"><b class="logic-symbol">Y</b><span><strong>Output LED</strong><small>Displays the result</small></span><i>＋</i></button></div>
+                            <div class="logic-component-group"><span class="logic-group-label">LOGIC GATES</span>
+                                <button class="logic-add-component" data-add="AND" type="button"><b class="logic-symbol"><svg class="logic-gate-art" viewBox="0 0 102 50" aria-hidden="true"><path class="logic-symbol-line" d="M20 8 H48 A17 17 0 0 1 48 42 H20 Z M2 16 H20 M2 34 H20 M65 25 H98"/></svg></b><span><strong>AND gate</strong><small>Both inputs HIGH</small></span><i>＋</i></button><button class="logic-add-component" data-add="OR" type="button"><b class="logic-symbol"><svg class="logic-gate-art" viewBox="0 0 102 50" aria-hidden="true"><path class="logic-symbol-line" d="M20 8 Q37 25 20 42 Q48 42 76 25 Q48 8 20 8 Z M2 16 H25 M2 34 H25 M76 25 H98"/></svg></b><span><strong>OR gate</strong><small>At least one HIGH</small></span><i>＋</i></button><button class="logic-add-component" data-add="NOT" type="button"><b class="logic-symbol"><svg class="logic-gate-art" viewBox="0 0 102 50" aria-hidden="true"><path class="logic-symbol-line" d="M22 7 L22 43 L70 25 Z M2 25 H22 M79 25 H98"/><circle cx="74" cy="25" r="4.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></b><span><strong>NOT gate</strong><small>Inverts the input</small></span><i>＋</i></button><button class="logic-add-component" data-add="XOR" type="button"><b class="logic-symbol"><svg class="logic-gate-art" viewBox="0 0 102 50" aria-hidden="true"><path class="logic-symbol-line" d="M13 8 Q32 25 13 42 M20 8 Q37 25 20 42 Q48 42 76 25 Q48 8 20 8 Z M2 16 H25 M2 34 H25 M76 25 H98"/></svg></b><span><strong>XOR gate</strong><small>Inputs are different</small></span><i>＋</i></button><button class="logic-add-component" data-add="NAND" type="button"><b class="logic-symbol"><svg class="logic-gate-art" viewBox="0 0 102 50" aria-hidden="true"><path class="logic-symbol-line" d="M20 8 H48 A17 17 0 0 1 48 42 H20 Z M2 16 H20 M2 34 H20 M75 25 H98"/><circle cx="70" cy="25" r="4.5" fill="var(--card,#171f30)" stroke="currentColor" stroke-width="2.4"/></svg></b><span><strong>NAND gate</strong><small>NOT AND</small></span><i>＋</i></button><button class="logic-add-component" data-add="NOR" type="button"><b class="logic-symbol"><svg class="logic-gate-art" viewBox="0 0 102 50" aria-hidden="true"><path class="logic-symbol-line" d="M20 8 Q37 25 20 42 Q48 42 76 25 Q48 8 20 8 Z M2 16 H25 M2 34 H25 M86 25 H98"/><circle cx="81" cy="25" r="4.5" fill="var(--card,#171f30)" stroke="currentColor" stroke-width="2.4"/></svg></b><span><strong>NOR gate</strong><small>NOT OR</small></span><i>＋</i></button><button class="logic-add-component" data-add="XNOR" type="button"><b class="logic-symbol"><svg class="logic-gate-art" viewBox="0 0 102 50" aria-hidden="true"><path class="logic-symbol-line" d="M13 8 Q32 25 13 42 M20 8 Q37 25 20 42 Q48 42 76 25 Q48 8 20 8 Z M2 16 H25 M2 34 H25 M91 25 H98"/><circle cx="86" cy="25" r="4.5" fill="var(--card,#171f30)" stroke="currentColor" stroke-width="2.4"/></svg></b><span><strong>XNOR gate</strong><small>Inputs are the same</small></span><i>＋</i></button>
+                            </div><div class="logic-palette-tip">Click the 0 / 1 beside a gate input to toggle it. To wire gates together, click a green output pin, then a gate input pin (Esc cancels). Click a wire to remove it. Drag components by their title bar — your circuit is saved automatically.</div>
+                        </aside>
+                        <section class="logic-card logic-workspace-card"><div class="logic-workspace-toolbar"><div><h3>My circuit</h3><p id="logic-build-status">Add components to get started</p></div><div class="logic-toolbar-actions"><button id="logic-undo" type="button" disabled>↶ Undo</button><button id="logic-clear" type="button">Clear workspace</button><button id="logic-run" type="button" class="logic-run-button">▶ Evaluate</button></div></div>
+                            <div id="logic-workspace" class="logic-workspace" aria-label="Freestyle logic circuit workspace"><svg id="logic-wire-layer" class="logic-wire-layer" aria-hidden="true"></svg><div class="logic-workspace-empty" id="logic-workspace-empty"><span>＋</span><strong>Your workspace is empty</strong><small>Add logic gates and an output LED from the left panel. Set unconnected gate inputs by clicking the red 0 / 1 values beside their pins.</small></div></div>
+                            <div class="logic-workspace-footer"><span><i class="logic-legend-high"></i> HIGH · 1</span><span><i class="logic-legend-low"></i> LOW · 0</span><span><i class="logic-legend-neutral"></i> Signal wire</span><span class="logic-output-readout" id="logic-output-readout">OUTPUT: —</span></div>
+                        </section>
+                    </div><p class="logic-footnote">Freestyle digital logic builder · Ideal Boolean logic · Not an electrical hardware or voltage-level simulator.</p>
+                </section>
+<section id="p-projects" class="page" hidden><h2>Projects</h2><p>Each project keeps its own circuit, saved in this browser. Export a project to back it up.</p>
+<div class="row"><button type="button" class="btn main" id="new">New project</button><label class="btn">Import project<input type="file" id="imp" accept=".json" hidden></label><span id="msg" role="status"></span></div><div id="list"></div></section>
+<section id="p-guide" class="page" hidden><h2>Gate guide</h2><table><tr><th>Gate</th><th>Output</th></tr><tr><td>AND</td><td>1 only when both inputs are 1</td></tr><tr><td>OR</td><td>1 when at least one input is 1</td></tr><tr><td>NOT</td><td>Flips the input</td></tr><tr><td>NAND</td><td>0 only when both inputs are 1</td></tr><tr><td>NOR</td><td>1 only when both inputs are 0</td></tr><tr><td>XOR</td><td>1 when the inputs differ</td></tr><tr><td>XNOR</td><td>1 when the inputs match</td></tr></table></section>
+<section id="p-help" class="page" hidden><h2>Help</h2><p>Add gates and an output LED from the parts panel. Drag them into place, click an output pin, then click an input pin to wire them.</p><p>Click the 0 / 1 value beside an unconnected input to change it. Undo brings back your last change.</p></section>
+</main>
+<script>
+/* ProjectFlow Logic Circuit Studio — freestyle drag, wire and evaluate builder. */
+(function () {
+  'use strict';
+  const workspace = document.getElementById('logic-workspace');
+  if (!workspace || workspace.dataset.logicReady) return;
+  workspace.dataset.logicReady = 'true';
+
+  const $ = id => document.getElementById(id);
+  const svg = $('logic-wire-layer');
+  const status = $('logic-build-status');
+  const readout = $('logic-output-readout');
+  const empty = $('logic-workspace-empty');
+  const NS = 'http://www.w3.org/2000/svg';
+  const STORE_KEY = 'projectflow.logicCircuit.v1';
+  const GRID = 12;                      // drag snap size (px)
+
+  const nodes = new Map();
+  let wires = [];
+  let nextId = 1;
+  let pending = null;                   // id of the output pin waiting for a target
+  let dragging = null;
+  let cursor = null;                    // pointer position while a wire is pending (rubber band)
+  let errorMsg = '';
+  const history = [];
+
+  const specs = {
+    output: { label: 'OUTPUT', inputs: 1, outputs: 0 },
+    AND: { label: 'AND', inputs: 2, outputs: 1 }, OR: { label: 'OR', inputs: 2, outputs: 1 },
+    NOT: { label: 'NOT', inputs: 1, outputs: 1 }, XOR: { label: 'XOR', inputs: 2, outputs: 1 },
+    NAND: { label: 'NAND', inputs: 2, outputs: 1 }, NOR: { label: 'NOR', inputs: 2, outputs: 1 },
+    XNOR: { label: 'XNOR', inputs: 2, outputs: 1 }
+  };
+  const gates = {
+    AND: ins => (ins.every(Boolean) ? 1 : 0), OR: ins => (ins.some(Boolean) ? 1 : 0),
+    NOT: ins => (ins[0] ? 0 : 1), XOR: ins => (ins[0] ? 1 : 0) ^ (ins[1] ? 1 : 0),
+    NAND: ins => (ins.every(Boolean) ? 0 : 1), NOR: ins => (ins.some(Boolean) ? 0 : 1),
+    XNOR: ins => ((ins[0] ? 1 : 0) === (ins[1] ? 1 : 0) ? 1 : 0), output: ins => (ins[0] ? 1 : 0)
+  };
+
+  /* Standard ANSI-style gate drawings. viewBox -30..110 so the input/output leads reach the node edges;
+     input terminals sit at y=16 / 34 (y=25 for NOT) and the output terminal at x=110, y=25. */
+  function gateSvg(type) {
+    const common = 'fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"';
+    const lead = y => `<path ${common} d="M-30 ${y} H20"/>`;
+    const out = x => `<path ${common} d="M${x} 25 H110"/>`;
+    const bubble = x => `<circle cx="${x}" cy="25" r="4.5" fill="var(--card,#171f30)" stroke="currentColor" stroke-width="2.4"/>`;
+    let body = '';
+    if (type === 'AND' || type === 'NAND') {
+      body = `<path ${common} d="M20 8 H48 A17 17 0 0 1 48 42 H20 Z"/>${lead(16)}${lead(34)}${type === 'NAND' ? bubble(70) + out(75) : out(65)}`;
+    } else if (type === 'OR' || type === 'NOR' || type === 'XOR' || type === 'XNOR') {
+      const xor = type === 'XOR' || type === 'XNOR';
+      body = `${xor ? `<path ${common} d="M13 8 Q32 25 13 42"/>` : ''}<path ${common} d="M20 8 Q37 25 20 42 Q48 42 76 25 Q48 8 20 8 Z"/>${lead(16)}${lead(34)}${type === 'NOR' || type === 'XNOR' ? bubble(81) + out(86) : out(76)}`;
+    } else if (type === 'NOT') {
+      body = `<path ${common} d="M22 7 L22 43 L70 25 Z"/>${lead(25)}${bubble(74)}${out(79)}`;
+    }
+    return `<svg class="logic-gate-art" viewBox="-30 0 140 50" role="img" aria-label="${type} logic gate" xmlns="${NS}">${body}</svg>`;
+  }
+  const pinY = (count, i) => (count === 1 ? 50 : i === 0 ? 32 : 68);   // % of the gate drawing height
+
+  /* ---------- state, history, persistence ---------- */
+  const clone = n => ({ ...n, inputValues: [...(n.inputValues || [])] });   // deep enough: inputValues is an array
+  const snapshot = () => ({ nodes: [...nodes.values()].map(clone), wires: wires.map(w => ({ from: w.from, to: w.to, input: w.input })), nextId });
+  function updateUndo() { const b = $('logic-undo'); if (b) b.disabled = !history.length; }
+  function remember() { history.push(snapshot()); if (history.length > 100) history.shift(); updateUndo(); }
+  function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(snapshot())); } catch (e) { /* storage full or blocked */ } }
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (!s || !Array.isArray(s.nodes) || !Array.isArray(s.wires)) return;
+      s.nodes.forEach(n => {
+        if (!n || !specs[n.type] || typeof n.id !== 'string') return;
+        const c = specs[n.type].inputs;
+        nodes.set(n.id, { id: n.id, type: n.type, x: Number(n.x) || 20, y: Number(n.y) || 20, value: 0,
+          inputValues: Array.from({ length: c }, (_, i) => (n.inputValues && n.inputValues[i] ? 1 : 0)) });
+      });
+      wires = s.wires.filter(w => w && nodes.has(w.from) && nodes.has(w.to) && specs[nodes.get(w.to).type].inputs > w.input && specs[nodes.get(w.from).type].outputs)
+        .map(w => ({ from: w.from, to: w.to, input: w.input }));
+      nextId = Math.max(Number(s.nextId) || 1, ...[...nodes.keys()].map(k => (parseInt(k.slice(1), 10) || 0) + 1));
+    } catch (e) { nodes.clear(); wires = []; }
+  }
+  function restore(s) {
+    nodes.clear(); s.nodes.forEach(n => nodes.set(n.id, clone(n)));
+    wires = s.wires.map(w => ({ ...w })); nextId = s.nextId; pending = null;
+    evaluate(); render(); updateUndo();
+  }
+  function undo() { if (!history.length) return; restore(history.pop()); status.textContent = 'Last action undone'; }
+
+  /* ---------- placement ---------- */
+  const sizeOf = type => (type === 'output' ? { w: 142, h: 92 } : { w: 168, h: 114 });
+  function freeSpot(type) {
+    const { w, h } = sizeOf(type), box = workspace.getBoundingClientRect();
+    const maxX = Math.max(20, (box.width || 700) - w - 20);
+    for (let y = 24; y < (box.height || 560) - h; y += 132) {
+      for (let x = 24; x <= maxX; x += 190) {
+        const hit = [...nodes.values()].some(n => { const s = sizeOf(n.type); return x < n.x + s.w + 12 && x + w + 12 > n.x && y < n.y + s.h + 12 && y + h + 12 > n.y; });
+        if (!hit) return { x, y };
+      }
+    }
+    return { x: 24 + (nodes.size % 5) * 18, y: 24 + (nodes.size % 5) * 18 };
+  }
+  function add(type) {
+    remember();
+    const spot = freeSpot(type), id = 'n' + nextId++;
+    nodes.set(id, { id, type, x: spot.x, y: spot.y, value: 0, inputValues: Array(specs[type].inputs).fill(0) });
+    evaluate(); render();
+  }
+
+  /* ---------- geometry & wires ---------- */
+  function pinPoint(node, kind, index) {
+    const el = workspace.querySelector(`[data-node="${node.id}"]`);
+    const pin = el && el.querySelector(`[data-pin="${kind}-${index}"]`);
+    if (!pin) return { x: 0, y: 0 };
+    const a = pin.getBoundingClientRect(), b = workspace.getBoundingClientRect();
+    return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2 };
+  }
+  const curve = (p1, p2) => { const dx = Math.max(40, Math.abs(p2.x - p1.x) / 2); return `M${p1.x},${p1.y} C${p1.x + dx},${p1.y} ${p2.x - dx},${p2.y} ${p2.x},${p2.y}`; };
+  function drawWires() {
+    const box = workspace.getBoundingClientRect();
+    if (!box.width) return;                                  // section hidden — ResizeObserver redraws when shown
+    svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+    svg.innerHTML = '';
+    wires.forEach((w, i) => {
+      const a = nodes.get(w.from), b = nodes.get(w.to); if (!a || !b) return;
+      const d = curve(pinPoint(a, 'out', 0), pinPoint(b, 'in', w.input));
+      const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'logic-wire-group');
+      const vis = document.createElementNS(NS, 'path');
+      vis.setAttribute('d', d); vis.setAttribute('class', 'logic-user-wire' + (a.value ? ' is-high' : ''));
+      const hit = document.createElementNS(NS, 'path');
+      hit.setAttribute('d', d); hit.setAttribute('class', 'logic-wire-hit');
+      hit.setAttribute('role', 'button'); hit.setAttribute('tabindex', '0'); hit.setAttribute('aria-label', `Remove wire ${i + 1}`);
+      const title = document.createElementNS(NS, 'title'); title.textContent = 'Click to remove this wire'; hit.appendChild(title);
+      const remove = e => { e.stopPropagation(); remember(); wires.splice(i, 1); evaluate(); render(); status.textContent = 'Wire removed'; };
+      hit.addEventListener('click', remove);
+      hit.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); remove(e); } });
+      g.appendChild(vis); g.appendChild(hit); svg.appendChild(g);
+    });
+    drawPreview();
+  }
+  function drawPreview() {
+    svg.querySelectorAll('.logic-wire-preview').forEach(e => e.remove());
+    if (!pending || !cursor || !nodes.has(pending)) return;
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', curve(pinPoint(nodes.get(pending), 'out', 0), cursor)); p.setAttribute('class', 'logic-wire-preview');
+    svg.appendChild(p);
+  }
+
+  /* ---------- rendering ---------- */
+  function render() {
+    empty.hidden = nodes.size > 0;
+    workspace.querySelectorAll('.logic-node').forEach(e => e.remove());
+    nodes.forEach(n => {
+      const s = specs[n.type], el = document.createElement('div');
+      el.className = `logic-node logic-node-${n.type.toLowerCase()}${n.value ? ' is-high' : ''}${pending === n.id ? ' is-wire-source' : ''}`;
+      el.dataset.node = n.id; el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
+      const head = document.createElement('div'); head.className = 'logic-node-head';
+      head.innerHTML = `<span>${s.label}</span><button type="button" class="logic-node-delete" aria-label="Remove ${s.label} component">×</button>`;
+      el.appendChild(head);
+      const host = document.createElement('div');
+      if (n.type === 'output') {
+        host.className = 'logic-output-lamp'; host.textContent = n.value ? '1 · HIGH' : '0 · LOW';
+        el.appendChild(host);
+      } else {
+        const sym = document.createElement('div'); sym.className = 'logic-gate-symbol';
+        host.className = 'logic-gate-body'; host.innerHTML = gateSvg(n.type);
+        sym.appendChild(host); el.appendChild(sym);
+      }
+      const place = n.type === 'output' ? el : host;                 // pins live on the gate drawing so they align with its terminals
+      for (let i = 0; i < s.inputs; i++) {
+        const wire = wires.find(w => w.to === n.id && w.input === i);
+        const val = wire ? ((nodes.get(wire.from) || {}).value || 0) : ((n.inputValues || [])[i] || 0);
+        const top = n.type === 'output' ? '50%' : pinY(s.inputs, i) + '%';
+        const v = document.createElement('button'); v.type = 'button';
+        v.className = 'logic-pin-value' + (wire ? ' is-connected' : '') + (val ? ' is-one' : '');
+        v.textContent = String(val); v.style.top = top; v.disabled = !!wire;
+        v.title = wire ? 'Value comes from the connected wire' : 'Click to toggle this input between 0 and 1';
+        v.setAttribute('aria-label', wire ? `Input ${i + 1} receives ${val} from a wire` : `Toggle input ${i + 1}, currently ${val}`);
+        v.addEventListener('click', e => { e.stopPropagation(); remember(); n.inputValues[i] = n.inputValues[i] ? 0 : 1; evaluate(); render(); });
+        place.appendChild(v);
+        const p = document.createElement('button'); p.type = 'button'; p.className = 'logic-pin logic-pin-in'; p.dataset.pin = `in-${i}`; p.style.top = top;
+        p.title = pending ? 'Click to connect the selected output here' : `Input ${i + 1}`;
+        p.setAttribute('aria-label', `${n.type} input ${i + 1}`);
+        p.addEventListener('click', e => { e.stopPropagation(); connectTarget(n.id, i); });
+        place.appendChild(p);
+      }
+      if (s.outputs) {
+        const p = document.createElement('button'); p.type = 'button'; p.className = 'logic-pin logic-pin-out'; p.dataset.pin = 'out-0';
+        p.title = 'Output — click, then click an input pin'; p.setAttribute('aria-label', `${n.type} output`);
+        p.addEventListener('click', e => { e.stopPropagation(); connectSource(n.id); });
+        place.appendChild(p);
+      }
+      el.querySelector('.logic-node-delete').addEventListener('click', () => {
+        remember(); nodes.delete(n.id); wires = wires.filter(w => w.from !== n.id && w.to !== n.id); if (pending === n.id) pending = null; evaluate(); render();
+      });
+      head.addEventListener('pointerdown', e => startDrag(e, n, el));
+      workspace.appendChild(el);
+    });
+    drawWires();
+    status.textContent = errorMsg || (pending ? 'Output selected — now click an input pin (Esc to cancel)'
+      : `${nodes.size} component${nodes.size === 1 ? '' : 's'} · ${wires.length} connection${wires.length === 1 ? '' : 's'}`);
+    updateUndo(); save();
+  }
+
+  /* ---------- wiring ---------- */
+  function reaches(from, target, seen = new Set()) {                 // does a signal path lead from `from` to `target`?
+    if (from === target) return true; if (seen.has(from)) return false; seen.add(from);
+    return wires.some(w => w.from === from && reaches(w.to, target, seen));
+  }
+  function connectSource(id) {
+    pending = pending === id ? null : id; cursor = null; errorMsg = '';
+    workspace.querySelectorAll('.logic-node').forEach(e => e.classList.toggle('is-wire-source', e.dataset.node === pending));
+    drawWires();
+    status.textContent = pending ? 'Output selected — now click an input pin (Esc to cancel)' : 'Wire cancelled';
+  }
+  function connectTarget(id, input) {
+    if (!pending) { status.textContent = 'Click an output pin (green dot) first, then an input pin'; return; }
+    if (pending === id) { status.textContent = 'A component cannot connect to itself'; return; }
+    if (wires.some(w => w.from === pending && w.to === id && w.input === input)) { pending = null; render(); return; }
+    if (reaches(id, pending)) { status.textContent = 'That wire would create a feedback loop — try a different pin'; return; }
+    remember();
+    wires = wires.filter(w => !(w.to === id && w.input === input));   // an input pin takes one wire: replace the old one
+    wires.push({ from: pending, to: id, input }); pending = null; cursor = null;
+    evaluate(); render();
+  }
+
+  /* ---------- logic ---------- */
+  function evaluate() {
+    const visiting = new Set(), memo = new Map();
+    function value(id) {
+      if (memo.has(id)) return memo.get(id);
+      const n = nodes.get(id); if (!n) return 0;
+      if (visiting.has(id)) throw Error('Feedback loop detected — remove a wire to break the loop.');
+      visiting.add(id);
+      const ins = Array.from({ length: specs[n.type].inputs }, (_, i) => { const w = wires.find(v => v.to === id && v.input === i); return w ? value(w.from) : ((n.inputValues || [])[i] || 0); });
+      const out = gates[n.type](ins);
+      visiting.delete(id); memo.set(id, out); n.value = out; return out;
+    }
+    try {
+      nodes.forEach(n => value(n.id)); errorMsg = '';
+      const outs = [...nodes.values()].filter(n => n.type === 'output');
+      readout.textContent = 'OUTPUT: ' + (outs.map(n => n.value).join(' · ') || '—');
+      workspace.querySelectorAll('.logic-node').forEach(el => {
+        const n = nodes.get(el.dataset.node); if (!n) return;
+        el.classList.toggle('is-high', !!n.value);
+        const lamp = el.querySelector('.logic-output-lamp'); if (lamp) lamp.textContent = n.value ? '1 · HIGH' : '0 · LOW';
+      });
+      drawWires();
+      return true;
+    } catch (err) {
+      nodes.forEach(n => { n.value = 0; }); errorMsg = err.message; readout.textContent = 'OUTPUT: ERROR'; status.textContent = err.message; return false;
+    }
+  }
+
+  /* ---------- dragging ---------- */
+  function startDrag(e, n, el) {
+    if (e.target.closest('button,select')) return;
+    const r = workspace.getBoundingClientRect();
+    dragging = { n, el, ox: e.clientX - r.left - n.x, oy: e.clientY - r.top - n.y, sx: e.clientX, sy: e.clientY, moved: false };
+    el.setPointerCapture && el.setPointerCapture(e.pointerId); e.preventDefault();
+  }
+  workspace.addEventListener('pointermove', e => {
+    const r = workspace.getBoundingClientRect();
+    if (dragging) {
+      if (!dragging.moved) { if (Math.abs(e.clientX - dragging.sx) + Math.abs(e.clientY - dragging.sy) < 4) return; remember(); dragging.moved = true; dragging.el.classList.add('is-dragging'); }
+      const { n, el } = dragging, w = el.offsetWidth, h = el.offsetHeight;
+      const snap = v => Math.round(v / GRID) * GRID;
+      n.x = Math.max(4, Math.min(r.width - w - 4, snap(e.clientX - r.left - dragging.ox)));
+      n.y = Math.max(4, Math.min(r.height - h - 4, snap(e.clientY - r.top - dragging.oy)));
+      el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; drawWires();
+    } else if (pending) { cursor = { x: e.clientX - r.left, y: e.clientY - r.top }; drawPreview(); }
+  });
+  const endDrag = () => { if (!dragging) return; const moved = dragging.moved; dragging = null; if (moved) render(); };
+  workspace.addEventListener('pointerup', endDrag);
+  workspace.addEventListener('pointercancel', endDrag);
+  workspace.addEventListener('click', e => { if (pending && (e.target === workspace || e.target === svg || e.target === empty)) { pending = null; cursor = null; render(); status.textContent = 'Wire cancelled'; } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && pending) { pending = null; cursor = null; render(); status.textContent = 'Wire cancelled'; } });
+
+  /* ---------- toolbar ---------- */
+  document.querySelectorAll('.logic-add-component').forEach(b => b.addEventListener('click', () => add(b.dataset.add)));
+  $('logic-clear').addEventListener('click', () => {
+    if (!nodes.size && !wires.length) return;
+    remember(); nodes.clear(); wires = []; pending = null; nextId = 1; errorMsg = ''; readout.textContent = 'OUTPUT: —'; render();
+    status.textContent = 'Workspace cleared — Undo brings it back';
+  });
+  $('logic-run').addEventListener('click', () => {
+    const ok = evaluate(); render();
+    if (ok) {
+      const outs = [...nodes.values()].filter(n => n.type === 'output');
+      status.textContent = outs.length ? 'Evaluated · ' + outs.map(n => 'Output = ' + n.value).join(' · ') : 'Evaluated · add an Output LED to see the result';
+    }
+  });
+  $('logic-undo') && $('logic-undo').addEventListener('click', undo);
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && workspace.offsetParent && !/input|textarea|select/i.test((e.target || {}).tagName || '')) { e.preventDefault(); undo(); }
+  });
+  function fit() {                                           // keep saved/restored parts inside a narrower workspace (e.g. phones)
+    const r = workspace.getBoundingClientRect(); if (!r.width) return;
+    let changed = false;
+    nodes.forEach(n => {
+      const el = workspace.querySelector(`[data-node="${n.id}"]`), w = el ? el.offsetWidth : sizeOf(n.type).w, h = el ? el.offsetHeight : sizeOf(n.type).h;
+      const x = Math.max(4, Math.min(n.x, r.width - w - 4)), y = Math.max(4, Math.min(n.y, r.height - h - 4));
+      if (x !== n.x || y !== n.y) { n.x = x; n.y = y; changed = true; if (el) { el.style.left = x + 'px'; el.style.top = y + 'px'; } }
+    });
+    if (changed) save();
+  }
+  const refresh = () => { fit(); drawWires(); };
+  window.addEventListener('resize', refresh);
+  if ('ResizeObserver' in window) new ResizeObserver(refresh).observe(workspace);   // also fixes wires when the section was hidden at load
+
+  load(); evaluate(); render();
+})();
+
+document.getElementById('fs').onclick=()=>{const d=document;d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.()};
+</script>
+<script>
+(function(){
+const KEY='projectflow.logicCircuit.v1',LIST='lcs.projects',$=i=>document.getElementById(i);
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+let db;try{db=JSON.parse(get(LIST))}catch(e){}
+if(!db||!db.items||!db.items[db.current])db={current:'p1',items:{p1:{name:'My first circuit',data:null}}};
+const keep=()=>{try{localStorage.setItem(LIST,JSON.stringify(db));return true}catch(e){$('msg').textContent='Could not save in this browser.';return false}};
+const live=id=>id===db.current?get(KEY):db.items[id].data;
+function open(id){db.items[db.current].data=get(KEY);const d=db.items[id].data;db.current=id;if(!keep())return;try{d?localStorage.setItem(KEY,d):localStorage.removeItem(KEY)}catch(e){}location.reload()}
+function add(name,data){const id='p'+Date.now();db.items[id]={name,data};return id}
+function btn(row,text,fn,cls){const b=document.createElement('button');b.type='button';b.className='btn '+(cls||'');b.textContent=text;b.onclick=()=>fn(b);row.append(b)}
+function draw(){
+ $('cur').textContent='Open: '+db.items[db.current].name;$('list').replaceChildren();
+ for(const [id,p] of Object.entries(db.items)){
+  const row=document.createElement('div');row.className='row';const n=document.createElement('input');n.value=p.name;n.setAttribute('aria-label','Project name');
+  n.onchange=()=>{p.name=n.value.trim()||p.name;keep();draw()};row.append(n);
+  if(id===db.current)btn(row,'Continue',()=>show('work'),'main');else btn(row,'Open',()=>open(id));
+  btn(row,'Duplicate',()=>{add(p.name+' copy',live(id));keep();draw()});
+  btn(row,'Export',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({name:p.name,data:live(id)})],{type:'application/json'}));a.download=p.name+'.json';a.click()});
+  if(id!==db.current)btn(row,'Delete',b=>{if(b.textContent==='Delete'){b.textContent='Confirm delete';return}delete db.items[id];keep();draw()});
+  $('list').append(row)}
+}
+function show(p){document.querySelectorAll('[data-page]').forEach(b=>b.dataset.page===p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ document.querySelector('.logic-studio-section').hidden=p!=='work';for(const x of ['projects','guide','help'])$('p-'+x).hidden=x!==p;if(p==='work')dispatchEvent(new Event('resize'));else draw()}
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>show(b.dataset.page));
+$('new').onclick=()=>open(add('Untitled circuit '+(Object.keys(db.items).length+1),null));
+$('imp').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());if(o.data)JSON.parse(o.data);add(String(o.name||'Imported circuit'),typeof o.data==='string'?o.data:null);keep();draw()}catch(x){$('msg').textContent='That file is not a project export.'}e.target.value=''};
+keep();draw();
+})();
+</script>
+</body>
+</html>
